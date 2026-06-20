@@ -1,0 +1,64 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: payment-processor-service
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:flashsale}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:flashsale}
+    password: ${DB_PASSWORD:flashsale}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    database-platform: org.hibernate.dialect.MySQLDialect
+    show-sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    # Separate history table so this service's migrations don't collide with
+    # order-service's, even though both currently point at the same database.
+    table: flyway_schema_history_payment_processor
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: payment-processor-service
+
+app:
+  kafka:
+    topics:
+      payment-requested: payment.requested
+      payment-success: payment.success
+      payment-failed: payment.failed
+    partitions: 3
+    replication-factor: 1
+  simulation:
+    success-rate: 0.8
+    min-delay-ms: 200
+    max-delay-ms: 800
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: payment-processor-service
+
+logging:
+  level:
+    root: INFO
+    com.flashsale.paymentprocessor: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
